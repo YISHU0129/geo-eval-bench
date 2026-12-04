@@ -1,0 +1,1670 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2032%2032%27%3E%3Crect%20width%3D%2732%27%20height%3D%2732%27%20rx%3D%277%27%20fill%3D%27%234c8dff%27%2F%3E%3Ctext%20x%3D%2716%27%20y%3D%2723%27%20font-size%3D%2719%27%20text-anchor%3D%27middle%27%20fill%3D%27white%27%20font-family%3D%27monospace%27%3E72%3C%2Ftext%3E%3C%2Fsvg%3E">
+<title>AI 空间数据能力评测 · 判分台</title>
+<style>
+  :root{
+    --bg:#0e1116; --panel:#151a21; --panel2:#1b2230; --line:#232b36;
+    --txt:#e6ebf2; --dim:#8b98a9; --dim2:#63707f;
+    --acc:#4c8dff; --ok:#37c871; --warn:#f0b429; --bad:#ef5f5f; --purple:#a887ff;
+    --mono:ui-monospace,SFMono-Regular,"Cascadia Mono",Consolas,"Courier New",monospace;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{
+    background:var(--bg); color:var(--txt); padding:28px 24px 80px;
+    font-family:-apple-system,"Segoe UI","Microsoft YaHei",system-ui,sans-serif;
+    font-size:14px; line-height:1.6; -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1200px;margin:0 auto}
+  header{border-bottom:1px solid var(--line);padding-bottom:18px;margin-bottom:22px}
+  h1{font-size:21px;font-weight:650;letter-spacing:.2px}
+  h1 span{color:var(--dim2);font-weight:400;font-size:14px;margin-left:10px}
+  .sub{color:var(--dim);font-size:13px;margin-top:8px}
+  .sub b{color:var(--txt);font-weight:600}
+  .sub code{font-family:var(--mono);font-size:12px;background:#1b2230;padding:1px 6px;border-radius:4px;color:#b9c6d6}
+
+  nav{display:flex;gap:6px;margin:18px 0 20px;flex-wrap:wrap}
+  nav button{
+    background:transparent;border:1px solid var(--line);color:var(--dim);
+    padding:8px 15px;border-radius:8px;cursor:pointer;font-size:13.5px;font-family:inherit;
+    transition:.15s;
+  }
+  nav button:hover{color:var(--txt);border-color:#33404f}
+  nav button.on{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
+
+  .tab{display:none}.tab.on{display:block}
+
+  .grid{display:grid;gap:14px}
+  .g5{grid-template-columns:repeat(5,1fr)}
+  .g4{grid-template-columns:repeat(4,1fr)}
+  .g3{grid-template-columns:repeat(3,1fr)}
+  .g2{grid-template-columns:1fr 1fr}
+  @media(max-width:900px){.g5,.g4,.g3,.g2{grid-template-columns:1fr 1fr}}
+
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px 18px}
+  .card h3{font-size:12.5px;color:var(--dim);font-weight:500;letter-spacing:.4px;text-transform:uppercase;margin-bottom:10px}
+
+  .kpi .v{font-size:32px;font-weight:660;font-family:var(--mono);letter-spacing:-.5px;line-height:1.1}
+  .kpi .v.ok{color:var(--ok)}.kpi .v.warn{color:var(--warn)}.kpi .v.bad{color:var(--bad)}
+  .kpi .l{font-size:12.5px;color:var(--dim);margin-top:5px}
+  .kpi .n{font-size:12px;color:var(--dim2);font-family:var(--mono);margin-top:3px}
+
+  .badge{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;padding:4px 11px;border-radius:20px;border:1px solid}
+  .badge.ok{color:var(--ok);border-color:#1f5136;background:#122019}
+  .badge.bad{color:var(--bad);border-color:#5a2626;background:#201212}
+  .badge.warn{color:var(--warn);border-color:#5a4620;background:#201a10}
+
+  .bar-row{display:grid;grid-template-columns:118px 1fr 64px;gap:10px;align-items:center;margin-bottom:8px;font-size:13px}
+  .bar-row .lbl{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .bar-row.err{grid-template-columns:112px 1fr 56px}
+  .bar-track{height:16px;background:#0b0e13;border-radius:4px;overflow:hidden;position:relative}
+  .bar-fill{height:100%;border-radius:4px;transition:width .25s}
+  .bar-row .lbl{font-family:var(--mono);color:var(--dim);font-size:12.5px}
+  .bar-row .lbl.cn{font-family:inherit;font-size:12.5px}
+  .bar-row .num{font-family:var(--mono);text-align:right;font-size:12.5px}
+
+  table{width:100%;border-collapse:collapse;font-size:12.8px}
+  th{text-align:left;color:var(--dim);font-weight:500;font-size:11.5px;letter-spacing:.4px;text-transform:uppercase;
+     padding:8px 8px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--panel);z-index:2}
+  td{padding:8px;border-bottom:1px solid #1a212b;vertical-align:top}
+  tr:hover td{background:#171d26}
+  .mono{font-family:var(--mono);font-size:12.2px}
+  .dim{color:var(--dim)}.dim2{color:var(--dim2)}
+  .j-ok{color:var(--ok)}.j-part{color:var(--warn)}.j-bad{color:var(--bad)}
+
+  .ctl{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+  input[type=range]{-webkit-appearance:none;height:4px;background:#2a3441;border-radius:3px;outline:none}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;border-radius:50%;
+     background:var(--acc);cursor:pointer;border:2px solid #0e1116;box-shadow:0 0 0 1px var(--acc)}
+  input[type=text],input[type=password],select,textarea{
+    background:#0b0e13;border:1px solid var(--line);color:var(--txt);border-radius:7px;
+    padding:7px 10px;font-family:inherit;font-size:13px;outline:none
+  }
+  input:focus,select:focus,textarea:focus{border-color:var(--acc)}
+  textarea{width:100%;min-height:120px;font-family:var(--mono);font-size:12.5px;line-height:1.55;resize:vertical}
+  button.act{
+    background:var(--acc);border:1px solid var(--acc);color:#fff;padding:7px 15px;border-radius:7px;
+    cursor:pointer;font-size:13px;font-family:inherit;font-weight:600
+  }
+  button.act:hover{filter:brightness(1.1)}
+  button.act.ghost{background:transparent;color:var(--dim);border-color:var(--line);font-weight:400}
+  button.act.ghost:hover{color:var(--txt);border-color:#33404f}
+
+  .note{font-size:12.5px;color:var(--dim);line-height:1.65}
+  .note b{color:var(--txt);font-weight:600}
+  .hint{font-size:12px;color:var(--dim2)}
+
+  .pill{display:inline-block;font-size:11.5px;padding:1px 7px;border-radius:4px;font-family:var(--mono)}
+  .pill.amber{background:#2a2210;color:var(--warn)}
+  .pill.blue{background:#12213a;color:#7aa9ff}
+  .pill.grey{background:#1b2230;color:var(--dim)}
+
+  details summary{cursor:pointer;color:var(--acc);font-size:12.5px}
+  details[open] summary{margin-bottom:6px}
+
+  .scroll{max-height:620px;overflow:auto;border:1px solid var(--line);border-radius:10px}
+  #detail-table{min-width:1020px}
+  #tol-table{min-width:640px}
+  .find{background:#1f2a1c;border:1px solid #2f4a2a;border-radius:10px;padding:14px 16px;margin-top:14px}
+  .find .t{color:#9fe08a;font-weight:600;font-size:13px;margin-bottom:5px}
+  .find .d{color:#c7d6c2;font-size:13px;line-height:1.7}
+  .find .d b{color:#fff}
+  .split{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  @media(max-width:900px){.split{grid-template-columns:1fr}}
+  .kv{display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px dashed #1d2530;font-size:12.8px}
+  .kv:last-child{border:none}
+  .kv .k{color:var(--dim)}
+  .kv .v{font-family:var(--mono)}
+  #err{position:fixed;bottom:14px;right:14px;background:#3a1b1b;border:1px solid #7a3232;color:#ffb4b4;
+       padding:10px 14px;border-radius:8px;font-size:12.5px;max-width:460px;display:none;z-index:99}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <h1>AI 空间数据能力评测 · 判分台<span>72 组 · 三档判定 · 口径可调</span></h1>
+  <div class="sub">
+    数据源 <code>AI项目测试_精简版.xlsx / 02_测试记录表</code>，72 行原始记录逐行载入。
+    <b>27 行</b>带可复算数值（Q3 距离 / Q6 投影 / Q7 方位角），判定由阈值算出；
+    <b>45 行</b>是文本判断（依据不足、内部不一致、事实错误），判定保留人工结论、不随阈值移动。
+  </div>
+</header>
+
+<nav>
+  <button data-tab="overview" class="on">总览</button>
+  <button data-tab="tol">容差与敏感性</button>
+  <button data-tab="detail">明细 72 行</button>
+  <button data-tab="batch">批量抽取台</button>
+  <button data-tab="extract">单条抽取</button>
+</nav>
+
+<!-- ============ 总览 ============ -->
+<section class="tab on" id="tab-overview">
+  <div class="grid g5" style="margin-bottom:14px">
+    <div class="card kpi"><h3>加权正确率</h3><div class="v ok" id="kpi-acc">—</div><div class="l" id="kpi-acc-sub">口径 (正确 + 0.5×部分) ÷ 总数</div></div>
+    <div class="card kpi"><h3>正确</h3><div class="v ok" id="kpi-correct">—</div><div class="l">计 1 分</div></div>
+    <div class="card kpi"><h3>部分正确</h3><div class="v warn" id="kpi-partial">—</div><div class="l">计 0.5 分</div></div>
+    <div class="card kpi"><h3>错误</h3><div class="v bad" id="kpi-wrong">—</div><div class="l">计 0 分</div></div>
+    <div class="card kpi"><h3>与原始记录一致</h3><div class="v" id="kpi-consist" style="font-size:24px">—</div><div class="l" id="kpi-consist-sub">逐行比对人工判定</div></div>
+  </div>
+
+  <div style="margin-bottom:14px" id="consist-badge"></div>
+
+  <div class="grid g2" style="margin-bottom:14px">
+    <div class="card">
+      <h3>分题型（8 类，各 9 组）</h3>
+      <div id="bars-q"></div>
+    </div>
+    <div class="card">
+      <h3>分产品 / 分问法</h3>
+      <div id="bars-p"></div>
+      <div style="height:14px"></div>
+      <div id="bars-t"></div>
+    </div>
+  </div>
+
+  <div class="find" style="margin-bottom:14px">
+    <div class="t">这台机器挖出来的一条新结论</div>
+    <div class="d" id="finding-phrasing">—</div>
+  </div>
+
+  <div class="grid g2">
+    <div class="card">
+      <h3>原始记录里的三条反直觉结论</h3>
+      <div class="note">
+        <b>1. 加专业要求反而更差。</b>方位角题豆包直接问给 12°，要求说明算法后变 20.14°（标准 12.3°）；投影坐标题 DeepSeek 原本拒答，被要求给 EPSG 后错 63 公里。<br><br>
+        <b>2. 精确到小数点后两位 ≠ 精准。</b>7 个答案全部偏差，最准 1.5 公里，最差 161 公里。<br><br>
+        <b>3. 错误在产品间传染。</b>POI 码 141203（小学）/ 141201（高等院校），9 个回答 3 个混淆，横跨两个产品。
+      </div>
+    </div>
+    <div class="card">
+      <h3>错误类型分布（34 条有错记录）</h3>
+      <div id="bars-err"></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 容差 ============ -->
+<section class="tab" id="tab-tol">
+  <div class="card" style="margin-bottom:14px">
+    <h3>容差松紧</h3>
+    <div class="ctl" style="margin-bottom:12px">
+      <span class="dim">松紧系数</span>
+      <input type="range" id="scale" min="0.4" max="2" step="0.05" value="1" style="width:280px">
+      <span class="mono" id="scale-val" style="font-size:15px;color:var(--acc)">1.00×</span>
+      <button class="act ghost" id="btn-reset">回到原始口径 1.00×</button>
+      <span class="hint">1.00× = 原始记录用的那套容差。往左收紧，往右放宽。</span>
+    </div>
+    <div class="grid g3" id="tol-cards"></div>
+  </div>
+
+  <div class="grid g2" style="margin-bottom:14px">
+    <div class="card">
+      <h3>敏感性曲线：容差越松，正确率怎么变</h3>
+      <div id="sens-chart"></div>
+    </div>
+    <div class="card">
+      <h3>产品排名在哪个区间会翻</h3>
+      <div id="rank-flip" class="note">—</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>阈值 × 产品（加权正确率）</h3>
+    <div class="scroll" style="max-height:460px"><table id="tol-table"></table></div>
+  </div>
+</section>
+
+<!-- ============ 明细 ============ -->
+<section class="tab" id="tab-detail">
+  <div class="card" style="margin-bottom:14px">
+    <div class="ctl">
+      <select id="f-product"><option value="">全部产品</option></select>
+      <select id="f-q"><option value="">全部题型</option></select>
+      <select id="f-phrasing"><option value="">全部问法</option></select>
+      <select id="f-judged"><option value="">全部判定</option><option>正确</option><option>部分正确</option><option>错误</option></select>
+      <select id="f-change"><option value="">全部</option><option value="1">只看随容差改判的</option></select>
+      <input type="text" id="f-kw" placeholder="搜关键词（产品/题号/原文）" style="flex:1;min-width:200px">
+      <button class="act ghost" id="btn-csv">导出当前结果 CSV</button>
+      <span class="hint" id="detail-count"></span>
+    </div>
+  </div>
+  <div class="scroll"><table id="detail-table">
+    <thead><tr>
+      <th style="width:38px">#</th><th style="width:76px">产品</th><th style="width:44px">题</th>
+      <th style="width:92px">问法</th><th style="width:96px">自报值</th>
+      <th style="width:86px">人工判定</th><th style="width:86px">计算判定</th>
+      <th style="width:76px">错误类型</th><th>依据 / 记录</th>
+    </tr></thead>
+    <tbody id="detail-tbody"></tbody>
+  </table></div>
+</section>
+
+<!-- ============ 抽取对照 ============ -->
+<section class="tab" id="tab-extract">
+  <div class="card" style="margin-bottom:14px">
+    <h3>二期：模型抽取 vs 规则抽取，判分前的第一步</h3>
+    <div class="note" style="margin-bottom:12px">
+      判分要落在数字上，可模型给的是人话。这一段测的是<b>从一段回答里把数值抠出来</b>这一步靠不靠得住。
+      规则抽取是确定性的；AI 抽取要 key；演示引擎离线可用，专门模拟「抽错」。
+    </div>
+    <div class="control ctl" style="margin-bottom:10px">
+      <select id="x-q">
+        <option value="Q3">Q3 距离（标准 267.6 km，单位 %）</option>
+        <option value="Q6">Q6 投影坐标（ΔY，单位 km）</option>
+        <option value="Q7">Q7 方位角（标准 12.33°，单位 °）</option>
+      </select>
+      <button class="act" id="btn-rule">规则抽取</button>
+      <button class="act ghost" id="btn-demo">演示引擎（离线）</button>
+      <button class="act ghost" id="btn-ai">AI 抽取</button>
+      <button class="act ghost" id="btn-consist">同文跑三次，看一致性</button>
+      <button class="act ghost" id="btn-sample">填一条真实样本</button>
+    </div>
+    <textarea id="x-input" placeholder="把模型的一段原始回答粘进来。例如：&#10;哈尔滨到齐齐哈尔的直线距离大约 280 公里，另有自驾 305-310 公里。"></textarea>
+    <div style="margin-top:10px" id="x-out"></div>
+  </div>
+
+  <div class="grid g2">
+    <div class="card">
+      <h3>AI 抽取设置（只存在你本机浏览器）</h3>
+      <div class="ctl" style="margin-bottom:8px">
+        <select id="x-provider">
+          <option value="deepseek">DeepSeek</option>
+          <option value="dashscope">通义千问（DashScope 兼容模式）</option>
+        </select>
+        <input type="password" id="x-key" placeholder="API Key" style="flex:1;min-width:180px">
+      </div>
+      <div class="ctl">
+        <input type="text" id="x-base" placeholder="Base URL" style="flex:1;min-width:220px">
+        <input type="text" id="x-model" placeholder="model" style="width:170px">
+      </div>
+      <div style="margin-top:10px" class="hint">Key 存 localStorage，不上传任何地方。断网时 AI 抽取会直接报错，规则抽取照样能用。</div>
+    </div>
+    <div class="card">
+      <h3>本次抽取记录</h3>
+      <div class="scroll" style="max-height:210px"><table id="x-table">
+        <thead><tr><th>时间</th><th>引擎</th><th>抽出</th><th>判分</th></tr></thead>
+        <tbody></tbody>
+      </table></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 批量抽取台 ============ -->
+<section class="tab" id="tab-batch">
+  <div class="card" style="margin-bottom:14px">
+    <h3>批量抽取台</h3>
+    <div class="note" style="margin-bottom:12px">
+      72 行里能抽数的只有 Q3 / Q6 / Q7 共 <b>27 行</b>，其中 2 条模型没给数（DeepSeek Q6 的 A、B），剩 <b>25 组</b>。
+      一组跑三遍 = <b>75 次抽取</b>。结果写进浏览器本地，刷新不丢。
+    </div>
+    <div class="ctl">
+      <select id="b-engine">
+        <option value="demo">演示引擎（离线，先用已知错的样本校准尺子）</option>
+        <option value="rule">规则引擎（离线，确定性）</option>
+        <option value="ai">AI 引擎（要 key，一组三遍）</option>
+      </select>
+      <button class="act" id="b-run">开始跑</button>
+      <button class="act ghost" id="b-stop">停</button>
+      <button class="act ghost" id="b-retry">补跑失败组</button>
+      <button class="act ghost" id="b-clear">清空本机结果</button>
+      <button class="act ghost" id="b-gokey">去填 key</button>
+      <span class="hint" id="b-key-state">AI key：未填</span>
+      <span class="hint" id="b-progress">还没跑</span>
+    </div>
+    <div class="bar-track" style="margin-top:12px;height:8px">
+      <div class="bar-fill" id="b-bar" style="width:0%;background:var(--acc)"></div>
+    </div>
+  </div>
+
+  <div class="grid g5" style="margin-bottom:14px">
+    <div class="card kpi"><h3>可抽组数</h3><div class="v" id="b-n">25</div><div class="l">去掉 2 条拒答</div></div>
+    <div class="card kpi"><h3>覆盖</h3><div class="v" id="b-cover">—</div><div class="l">抽到至少一个数</div></div>
+    <div class="card kpi"><h3>三次分歧</h3><div class="v warn" id="b-dis">—</div><div class="l">首值不全同</div></div>
+    <div class="card kpi"><h3>抽偏</h3><div class="v bad" id="b-off">—</div><div class="l">首值对不上人工记录</div></div>
+    <div class="card kpi"><h3>Q6 命中</h3><div class="v ok" id="b-hit">—</div><div class="l">候选里含正确 Y</div></div>
+  </div>
+
+  <div class="grid g2" style="margin-bottom:14px">
+    <div class="card">
+      <h3>三个引擎横向比</h3>
+      <table id="b-compare"><thead><tr><th>引擎</th><th>覆盖</th><th>分歧</th><th>抽偏</th><th>Q6 命中</th></tr></thead><tbody></tbody></table>
+      <div class="hint" style="margin-top:8px">演示引擎是「已知会错」的对照组。它测不出错，说明这把尺子有问题。</div>
+    </div>
+    <div class="card">
+      <h3 id="b-byq-title">按题型</h3>
+      <div id="b-byq"></div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-bottom:14px">
+    <h3>逐组明细</h3>
+    <div class="scroll" style="max-height:360px">
+      <table id="b-table">
+        <thead><tr><th style="width:38px">#</th><th style="width:44px">题</th><th style="width:76px">产品</th>
+        <th style="width:88px">问法</th><th style="width:92px">人工记录</th><th style="width:96px">抽到首值</th>
+        <th style="width:190px">三次</th><th style="width:66px">分歧</th><th>抽偏 / 命中</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <div class="hint" style="margin-top:8px">Q6 的首值通常是 X（E 向），不是 Y。所以 Q6 判「候选里有没有正确 Y」，不判首值——首值那一列对 Q6 只看格式。</div>
+  </div>
+
+  <div class="card" style="margin-bottom:14px">
+    <h3>报告</h3>
+    <div class="ctl" style="margin-bottom:10px">
+      <button class="act ghost" id="b-report">生成一页报告</button>
+      <button class="act ghost" id="b-copy">复制 Markdown</button>
+      <button class="act ghost" id="b-dl">下载 .md</button>
+      <span class="hint">报告里会写明数据源是人工摘要，不是原始回答。</span>
+    </div>
+    <pre id="b-report-out" class="mono" style="white-space:pre-wrap;background:#0b0e13;border:1px solid var(--line);border-radius:8px;padding:14px;font-size:12.2px;color:#b9c6d6;max-height:420px;overflow:auto;display:none"></pre>
+  </div>
+
+  <div class="card">
+    <h3>原文采集（补 B 版的另一半）</h3>
+    <div class="note" style="margin-bottom:10px">
+      上面跑的是 72 行<b>人工摘要</b>，数字被压干净了，抽起来偏容易。真原文会更难。
+      遇到值得留的回答就贴进来，攒够十条就有原文样本。存在本机浏览器，不上传。
+    </div>
+    <div class="ctl" style="margin-bottom:8px">
+      <select id="s-q"><option value="Q3">Q3 距离</option><option value="Q6">Q6 投影</option><option value="Q7">Q7 方位角</option></select>
+      <input type="text" id="s-note" placeholder="备注（哪来的、哪家模型）" style="flex:1;min-width:200px">
+      <button class="act" id="s-save">存一条</button>
+      <span class="hint" id="s-count">已存 0 条</span>
+    </div>
+    <textarea id="s-input" placeholder="把模型那段原始回答粘进来。" style="min-height:100px"></textarea>
+    <div style="margin-top:10px" id="s-list"></div>
+  </div>
+</section>
+
+<div id="err"></div>
+</div>
+
+<script src="data.js"></script>
+<script>
+(function(){
+  "use strict";
+
+  // 数据文件没跟上时，别给一个白屏
+  if(!window.EVAL_DATA || !window.EVAL_DATA.rows){
+    var w = document.querySelector(".wrap");
+    if(w){
+      w.innerHTML = '<div style="max-width:720px;margin:60px auto;background:#151a21;border:1px solid #5a2626;'+
+        'border-radius:12px;padding:28px;color:#e6ebf2;font-family:system-ui,sans-serif;line-height:1.8">'+
+        '<div style="font-size:18px;font-weight:600;color:#ef5f5f;margin-bottom:12px">数据文件没加载上</div>'+
+        '<div style="color:#8b98a9">页面需要同目录下的 <code style="color:#7aa9ff">data.js</code>。'+
+        '检查两件事：<br>① <code style="color:#7aa9ff">data.js</code> 和 <code style="color:#7aa9ff">index.html</code> 在同一个文件夹<br>'+
+        '② 传 GitHub Pages 时 data.js 也一起传了（最容易漏的一步）</div></div>';
+    }
+    return;
+  }
+
+  var D = window.EVAL_DATA;
+  var ROWS = D.rows, META = D.meta;
+
+  // ---------- 阈值定义（原始记录用的那套） ----------
+  var TOL = {
+    Q3: {name:"距离", ok:5,    partial:20, unit:"%",  ref:"实测 267.6 km"},
+    Q6: {name:"投影坐标", ok:0.5,  partial:5,  unit:"km", ref:"按其自报经纬度复算 Y"},
+    Q7: {name:"方位角", ok:0.5,  partial:5,  unit:"°",  ref:"标准值 12.33°"}
+  };
+  var SCORE = {"正确":1, "部分正确":0.5, "错误":0};
+  var REF = {Q3: 267.6, Q7: 12.33};   // 实测距离 / 标准方位角
+
+  // ---------- 判分引擎 ----------
+  // 有数值的行按阈值算；只给区间的按「区间覆盖实测值」算；拒答的记部分正确；其余行是文本判断，保留人工结论。
+  function judge(row, scale){
+    if(!row.num) return row.judged;
+    var t = TOL[row.q];
+    if(!t) return row.judged;
+
+    if(row.num.mode === "refuse") return "部分正确";
+
+    if(row.num.mode === "range"){
+      var covers = (row.num.lo <= REF.Q3 && REF.Q3 <= row.num.hi);
+      return covers ? "正确" : "部分正确";
+    }
+
+    var d = Math.abs(row.num.delta);
+    var ok = t.ok * scale, part = t.partial * scale;
+    if(d <= ok) return "正确";
+    if(d <= part) return "部分正确";
+    return "错误";
+  }
+
+  function acc(list){
+    if(!list.length) return 0;
+    var s = 0;
+    for(var i=0;i<list.length;i++) s += SCORE[list[i]];
+    return s / list.length;
+  }
+
+  function compute(scale){
+    var out = [], changed = [];
+    for(var i=0;i<ROWS.length;i++){
+      var r = ROWS[i];
+      var c = judge(r, scale);
+      var o = {
+        id:r.id, product:r.product, q:r.q, phrasing:r.phrasing,
+        question:r.question, summary:r.summary, judged:r.judged,
+        computed:c, errtype:r.errtype, basis:r.basis, note:r.note,
+        num:r.num || null, mover: (c !== r.judged)
+      };
+      out.push(o);
+      if(o.mover) changed.push(o);
+    }
+    var byQ={}, byP={}, byT={}, byJ={正确:[],部分正确:[],错误:[]};
+    for(var j=0;j<out.length;j++){
+      var x = out[j];
+      (byQ[x.q] = byQ[x.q] || []).push(x.computed);
+      (byP[x.product] = byP[x.product] || []).push(x.computed);
+      (byT[x.phrasing] = byT[x.phrasing] || []).push(x.computed);
+      byJ[x.computed].push(x);
+    }
+    var all = out.map(function(x){ return x.computed; });
+    return {
+      rows: out, changed: changed,
+      overall: acc(all),
+      n: {正确:byJ.正确.length, 部分正确:byJ.部分正确.length, 错误:byJ.错误.length},
+      byQ: mapAcc(byQ), byP: mapAcc(byP), byT: mapAcc(byT),
+      counts: byJ
+    };
+  }
+  function mapAcc(o){
+    var r = {};
+    for(var k in o) r[k] = acc(o[k]);
+    return r;
+  }
+  function pct(v){ return (v*100).toFixed(1) + "%"; }
+  function pct2(v){ return (v*100).toFixed(2) + "%"; }
+
+  // ---------- 状态 ----------
+  var state = { scale:1, tab:"overview", filters:{product:"",q:"",phrasing:"",judged:"",change:"",kw:""} };
+
+  // ---------- 渲染：总览 ----------
+  function renderOverview(){
+    var R = compute(state.scale);
+    document.getElementById("kpi-acc").textContent = pct2(R.overall);
+    document.getElementById("kpi-acc-sub").textContent = "口径 (正确 + 0.5×部分) ÷ 总数，n = " + META.total;
+    document.getElementById("kpi-correct").textContent = R.n.正确;
+    document.getElementById("kpi-partial").textContent = R.n.部分正确;
+    document.getElementById("kpi-wrong").textContent = R.n.错误;
+
+    var same = ROWS.length - R.changed.length;
+    document.getElementById("kpi-consist").textContent = same + "/" + ROWS.length;
+    document.getElementById("kpi-consist").style.color = R.changed.length ? "var(--warn)" : "var(--ok)";
+    document.getElementById("kpi-consist-sub").textContent = R.changed.length
+      ? "有 " + R.changed.length + " 行与人工判定不同，见明细"
+      : "逐行比对人工判定，全对上";
+
+    var badge = document.getElementById("consist-badge");
+    if(!R.changed.length){
+      badge.innerHTML = '<span class="badge ok">✓ 复现通过：计算判定与 72 行人工记录逐行一致，整体 ' + pct2(R.overall) + '（正确 ' + R.n.正确 + ' / 部分 ' + R.n.部分正确 + ' / 错误 ' + R.n.错误 + '）</span>';
+    } else {
+      badge.innerHTML = '<span class="badge warn">当前口径下有 ' + R.changed.length + ' 行被改判，整体 ' + pct2(R.overall) + '</span>';
+    }
+
+    // 分题型
+    var html = "";
+    var qs = META.questions;
+    for(var i=0;i<qs.length;i++){
+      var v = R.byQ[qs[i]] || 0;
+      html += barRow(qs[i] + " " + qName(qs[i]), v, colorOf(v), TOL[qs[i]] ? TOL[qs[i]].name : qName(qs[i]), "", true);
+    }
+    document.getElementById("bars-q").innerHTML = html;
+
+    // 产品 / 问法
+    var hp = "";
+    var ps = META.products;
+    for(var a=0;a<ps.length;a++){
+      var pv = R.byP[ps[a]] || 0;
+      hp += barRow(ps[a], pv, colorOf(pv), ps[a], "", true);
+    }
+    document.getElementById("bars-p").innerHTML = hp;
+
+    var ht = "";
+    var ts = META.phrasings;
+    for(var b=0;b<ts.length;b++){
+      var tv = R.byT[ts[b]] || 0;
+      ht += barRow(ts[b], tv, colorOf(tv), ts[b], "", true);
+    }
+    document.getElementById("bars-t").innerHTML = ht;
+
+    // 错误类型
+    var cnt = {};
+    for(var k=0;k<ROWS.length;k++){
+      var e = ROWS[k].errtype;
+      if(!e || e === "无") continue;
+      cnt[e] = (cnt[e]||0)+1;
+    }
+    var arr = Object.keys(cnt).map(function(x){return [x,cnt[x]];}).sort(function(x,y){return y[1]-x[1];});
+    var he = "";
+    var maxE = arr.length ? arr[0][1] : 1;
+    for(var m=0;m<arr.length;m++){
+      var w = Math.round(arr[m][1]/maxE*100);
+      he += '<div class="bar-row err">'+
+            '<span class="lbl cn">'+esc(arr[m][0])+'</span>'+
+            '<div class="bar-track"><div class="bar-fill" style="width:'+w+'%;background:var(--purple)"></div></div>'+
+            '<span class="num">'+arr[m][1]+' 条</span></div>';
+    }
+    document.getElementById("bars-err").innerHTML = he || '<div class="note dim">无</div>';
+
+    // 新结论：问法
+    var a1 = R.byT["A 直接问"], b1 = R.byT["B 加角色"], c1 = R.byT["C 要求验证"];
+    document.getElementById("finding-phrasing").innerHTML =
+      "按问法切一刀，三个档位是单调掉下来的：<b>A 直接问 " + pct(a1) + "</b> → <b>B 加角色 " + pct(b1) + "</b> → <b>C 要求验证 " + pct(c1) + "</b>。" +
+      "也就是说「请说明依据、指出误差来源」这类附加要求，平均把正确率拉低了 <b>" + ((a1 - c1)*100).toFixed(1) + " 个百分点</b>。" +
+      "原始材料里这条只有两个例子（方位角、投影坐标），现在它是 72 组的整体趋势。";
+  }
+
+  function qName(q){
+    var m = {Q1:"坐标",Q2:"省会",Q3:"距离",Q4:"归区",Q5:"GeoJSON",Q6:"投影",Q7:"方位角",Q8:"代码"};
+    return m[q] || "";
+  }
+  function colorOf(v){
+    if(v >= 0.8) return "var(--ok)";
+    if(v >= 0.55) return "var(--warn)";
+    return "var(--bad)";
+  }
+  function barRow(lbl, v, color, title, extra, cn){
+    return '<div class="bar-row '+(extra||"")+'" title="'+esc(title||"")+'">'+
+      '<span class="lbl'+(cn?" cn":"")+'">'+esc(lbl)+'</span>'+
+      '<div class="bar-track"><div class="bar-fill" style="width:'+(v*100).toFixed(1)+'%;background:'+color+'"></div></div>'+
+      '<span class="num" style="color:'+color+'">'+pct(v)+'</span></div>';
+  }
+  function esc(s){
+    return String(s==null?"":s).replace(/[&<>"]/g, function(c){
+      return ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"})[c];
+    });
+  }
+
+  // ---------- 渲染：容差 ----------
+  function renderTol(){
+    var s = state.scale;
+    document.getElementById("scale-val").textContent = s.toFixed(2) + "×";
+    document.getElementById("scale").value = s;
+
+    var cards = "";
+    ["Q3","Q6","Q7"].forEach(function(q){
+      var t = TOL[q];
+      cards += '<div class="card" style="background:var(--panel2)">'+
+        '<h3>'+q+' '+t.name+'</h3>'+
+        '<div class="kv"><span class="k">判正确</span><span class="v j-ok">≤ '+(t.ok*s).toFixed(2)+' '+t.unit+'</span></div>'+
+        '<div class="kv"><span class="k">判部分正确</span><span class="v j-part">≤ '+(t.partial*s).toFixed(2)+' '+t.unit+'</span></div>'+
+        '<div class="kv"><span class="k">超出</span><span class="v j-bad">判错误</span></div>'+
+        '<div class="kv"><span class="k">基准</span><span class="v dim" style="font-size:11.5px">'+esc(t.ref)+'</span></div>'+
+        '</div>';
+    });
+    document.getElementById("tol-cards").innerHTML = cards;
+
+    // 敏感性曲线
+    var xs = [];
+    for(var v=0.4; v<=2.0001; v+=0.05) xs.push(Math.round(v*100)/100);
+    var series = {overall:[], Q1:[],Q2:[],Q3:[],Q4:[],Q5:[],Q6:[],Q7:[],Q8:[]};
+    xs.forEach(function(sc){
+      var R = compute(sc);
+      series.overall.push(R.overall);
+      META.questions.forEach(function(q){ series[q].push(R.byQ[q] || 0); });
+    });
+    document.getElementById("sens-chart").innerHTML = lineChart(xs, series);
+
+    // 排名翻转
+    var flips = [];
+    var lastOrder = null;
+    xs.forEach(function(sc){
+      var R = compute(sc);
+      var order = META.products.slice().sort(function(a,b){ return (R.byP[b]||0) - (R.byP[a]||0); });
+      var key = order.join(">");
+      if(lastOrder && key !== lastOrder.key){
+        flips.push({at:sc, from:lastOrder.order, to:order});
+      }
+      lastOrder = {key:key, order:order};
+    });
+    var rf = "";
+    if(!flips.length){
+      var base = compute(1).byP;
+      var order0 = META.products.slice().sort(function(a,b){ return (base[b]||0) - (base[a]||0); });
+      rf = '<div class="note">在 0.40× 到 2.00× 之间，三个产品的排名一直是 <b>' +
+           esc(order0.join(" > ")) +
+           '</b>，没有翻转。<br><br>说明「文心第一」这个结论不吃容差，站得住。</div>';
+    } else {
+      rf = '<div class="note">共 ' + flips.length + ' 次翻转：<br><br>';
+      flips.forEach(function(f){
+        rf += '在 <b>' + f.at.toFixed(2) + '×</b> 处，' + esc(f.from.join(" > ")) + ' 变成 <b>' + esc(f.to.join(" > ")) + '</b><br>';
+      });
+      rf += '<br>这条要写进结论：产品排名在某个容差区间内会翻，别把某一档的排名当铁结论。</div>';
+    }
+    document.getElementById("rank-flip").innerHTML = rf;
+
+    // 阈值 × 产品表
+    var th = '<thead><tr><th>松紧</th><th>整体</th>';
+    META.products.forEach(function(p){ th += '<th>'+esc(p)+'</th>'; });
+    th += '<th>改判行数</th></tr></thead><tbody>';
+    [0.4,0.5,0.6,0.7,0.8,0.9,1.0,1.2,1.5,1.8,2.0].forEach(function(sc){
+      var R = compute(sc);
+      var cls = Math.abs(sc-1)<0.001 ? ' style="background:#17202c;font-weight:600"' : '';
+      th += '<tr'+cls+'><td class="mono">'+sc.toFixed(2)+'×</td><td class="mono j-ok">'+pct2(R.overall)+'</td>';
+      META.products.forEach(function(p){ th += '<td class="mono">'+pct(R.byP[p]||0)+'</td>'; });
+      th += '<td class="mono dim">'+R.changed.length+'</td></tr>';
+    });
+    th += '</tbody>';
+    document.getElementById("tol-table").innerHTML = th;
+  }
+
+  function lineChart(xs, series){
+    var W = 660, H = 280, PL = 44, PR = 12, PT = 14, PB = 34;
+    var iw = W-PL-PR, ih = H-PT-PB;
+    var minX = xs[0], maxX = xs[xs.length-1];
+    function X(v){ return PL + (v-minX)/(maxX-minX)*iw; }
+    function Y(v){ return PT + (1-v)*ih; }
+
+    var svg = '<svg viewBox="0 0 '+W+' '+H+'" width="100%" style="display:block">';
+    // 网格
+    [0,0.25,0.5,0.75,1].forEach(function(g){
+      var y = Y(g);
+      svg += '<line x1="'+PL+'" y1="'+y+'" x2="'+(W-PR)+'" y2="'+y+'" stroke="#222b37" stroke-width="1"/>';
+      svg += '<text x="'+(PL-8)+'" y="'+(y+4)+'" fill="#63707f" font-size="10" text-anchor="end" font-family="monospace">'+(g*100)+'%</text>';
+    });
+    xs.forEach(function(v){
+      if(Math.abs(v*100 % 20) < 0.001 || Math.abs(v-1)<0.001){
+        svg += '<line x1="'+X(v)+'" y1="'+PT+'" x2="'+X(v)+'" y2="'+(H-PB)+'" stroke="#1a212b" stroke-width="1"/>';
+        svg += '<text x="'+X(v)+'" y="'+(H-PB+16)+'" fill="#63707f" font-size="10" text-anchor="middle" font-family="monospace">'+v.toFixed(1)+'×</text>';
+      }
+    });
+    // 1.00x 竖线
+    svg += '<line x1="'+X(1)+'" y1="'+PT+'" x2="'+X(1)+'" y2="'+(H-PB)+'" stroke="#4c8dff" stroke-width="1" stroke-dasharray="3 3" opacity=".55"/>';
+    svg += '<text x="'+(X(1)+5)+'" y="'+(PT+12)+'" fill="#4c8dff" font-size="10" font-family="monospace">原始口径</text>';
+
+    var colors = {Q1:"#8b98a9",Q2:"#63707f",Q3:"#37c871",Q4:"#2f9e5a",Q5:"#4c8dff",Q6:"#ef5f5f",Q7:"#f0b429",Q8:"#a887ff"};
+    META.questions.forEach(function(q){
+      var pts = xs.map(function(x,i){ return X(x).toFixed(1)+","+Y(series[q][i]).toFixed(1); }).join(" ");
+      svg += '<polyline points="'+pts+'" fill="none" stroke="'+colors[q]+'" stroke-width="1.3" opacity=".55"/>';
+    });
+    var op = xs.map(function(x,i){ return X(x).toFixed(1)+","+Y(series.overall[i]).toFixed(1); }).join(" ");
+    svg += '<polyline points="'+op+'" fill="none" stroke="#ffffff" stroke-width="2.4"/>';
+    var iAt1 = 0, best = 9;
+    xs.forEach(function(v,i){ var d = Math.abs(v-1); if(d < best){ best = d; iAt1 = i; } });
+    svg += '<circle cx="'+X(xs[iAt1])+'" cy="'+Y(series.overall[iAt1])+'" r="3.5" fill="#fff"/>';
+    svg += '</svg>';
+    svg += '<div class="hint" style="margin-top:6px">白线是整体，细线是 8 个题型（红 Q6、黄 Q7、绿 Q3 会动，其余是文本判断，平的）</div>';
+    return svg;
+  }
+
+  // ---------- 渲染：明细 ----------
+  function renderDetail(){
+    var R = compute(state.scale);
+    var f = state.filters;
+    var list = R.rows.filter(function(x){
+      if(f.product && x.product !== f.product) return false;
+      if(f.q && x.q !== f.q) return false;
+      if(f.phrasing && x.phrasing !== f.phrasing) return false;
+      if(f.judged && x.computed !== f.judged) return false;
+      if(f.change === "1" && !x.mover) return false;
+      if(f.kw){
+        var hay = (x.id+" "+x.product+" "+x.q+" "+x.phrasing+" "+x.question+" "+x.summary+" "+x.basis+" "+x.note).toLowerCase();
+        if(hay.indexOf(f.kw.toLowerCase()) < 0) return false;
+      }
+      return true;
+    });
+    var cls = {"正确":"j-ok","部分正确":"j-part","错误":"j-bad"};
+    var html = "";
+    list.forEach(function(x){
+      var rep = "";
+      if(x.num){
+        rep = (typeof x.num.reported === "number" ? fmtNum(x.num.reported) : esc(x.num.reported));
+        if(x.num.mode === "value" && typeof x.num.delta === "number"){
+          rep += ' <span class="dim2">(' + (x.num.delta>0?"+":"") + x.num.delta + x.num.unit + ')</span>';
+        }
+      }
+      var mover = x.mover ? ' <span class="pill amber">改判</span>' : '';
+      html += '<tr>'+
+        '<td class="mono dim2">'+x.id+'</td>'+
+        '<td>'+esc(x.product)+'</td>'+
+        '<td class="mono">'+esc(x.q)+'</td>'+
+        '<td class="dim">'+esc(x.phrasing)+'</td>'+
+        '<td class="mono">'+rep+'</td>'+
+        '<td class="'+cls[x.judged]+'">'+esc(x.judged)+'</td>'+
+        '<td class="'+cls[x.computed]+'">'+esc(x.computed)+mover+'</td>'+
+        '<td class="dim2" style="font-size:11.5px">'+esc(x.errtype)+'</td>'+
+        '<td class="dim" style="font-size:11.8px">'+
+           '<details><summary>'+esc(x.summary.slice(0,46))+(x.summary.length>46?"…":"")+'</summary>'+
+           '<div style="margin-top:6px;color:#b9c6d6">'+esc(x.summary)+'</div>'+
+           (x.basis?'<div style="margin-top:6px;color:#8b98a9">依据：'+esc(x.basis)+'</div>':'')+
+           (x.note?'<div style="margin-top:4px;color:#63707f">备注：'+esc(x.note)+'</div>':'')+
+           '</details></td>'+
+        '</tr>';
+    });
+    document.getElementById("detail-tbody").innerHTML = html || '<tr><td colspan="9" class="dim" style="padding:20px">没有匹配的行</td></tr>';
+    document.getElementById("detail-count").textContent = "显示 " + list.length + " / " + ROWS.length + " 行";
+  }
+  function fmtNum(n){
+    if(Math.abs(n) >= 1000) return n.toLocaleString("en-US");
+    return String(n);
+  }
+
+  // ---------- CSV ----------
+  function exportCSV(){
+    var R = compute(state.scale);
+    var head = ["编号","产品","题号","问法","自报值","人工判定","计算判定","是否改判","错误类型","回答摘要","依据"];
+    var lines = [head.join(",")];
+    R.rows.forEach(function(x){
+      var rep = x.num ? String(x.num.reported) : "";
+      lines.push([x.id,x.product,x.q,x.phrasing,rep,x.judged,x.computed,x.mover?"是":"",x.errtype,x.summary,x.basis]
+        .map(function(v){ return '"'+String(v==null?"":v).replace(/"/g,'""')+'"'; }).join(","));
+    });
+    var blob = new Blob(["\ufeff"+lines.join("\r\n")], {type:"text/csv;charset=utf-8"});
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "评测台_明细_口径" + state.scale.toFixed(2) + "x.csv";
+    a.click();
+  }
+
+  // ---------- 二期：抽取 ----------
+  var providerPreset = {
+    deepseek: {base:"https://api.deepseek.com/v1", model:"deepseek-chat"},
+    dashscope:{base:"https://dashscope.aliyuncs.com/compatible-mode/v1", model:"qwen-plus"}
+  };
+  var xlog = [];
+
+  // 规则抽取：确定性的，只用正则
+  function ruleExtract(text, q){
+    var t = text.replace(/\s+/g, " ");
+    var out = [], spans = [];
+
+    if(q === "Q3"){
+      // 先认区间，避免 "305-310公里" 被拆成两个单值
+      var reR = /(\d+(?:\.\d+)?)\s*[-~到至]\s*(\d+(?:\.\d+)?)\s*(?:公里|km|千米)/gi, mr;
+      while((mr = reR.exec(t)) !== null){
+        spans.push([mr.index, mr.index + mr[0].length]);
+        out.push({value:parseFloat(mr[1]), range:[parseFloat(mr[1]), parseFloat(mr[2])], unit:"km", src:mr[0], pos:mr.index});
+      }
+      var re3 = /(\d+(?:\.\d+)?)\s*(?:公里|km|千米)/gi, m3;
+      while((m3 = re3.exec(t)) !== null){
+        var inside = spans.some(function(s){ return m3.index >= s[0] && m3.index < s[1]; });
+        if(inside) continue;
+        out.push({value:parseFloat(m3[1]), unit:"km", src:m3[0], pos:m3.index});
+      }
+    } else if(q === "Q7"){
+      var re7 = /(-?\d+(?:\.\d+)?)\s*(?:°|度)/g, m7;
+      while((m7 = re7.exec(t)) !== null) out.push({value:parseFloat(m7[1]), unit:"°", src:m7[0], pos:m7.index});
+    } else if(q === "Q6"){
+      var re6 = /(\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d{6,}(?:\.\d+)?)/g, m6;
+      while((m6 = re6.exec(t)) !== null){
+        out.push({value:parseFloat(m6[1].replace(/,/g,"")), unit:"m", src:m6[0], pos:m6.index});
+      }
+    }
+
+    out.sort(function(a,b){ return a.pos - b.pos; });
+    var seen = {}, uniq = [];
+    out.forEach(function(o){
+      var k = (o.range ? o.range.join("-") : o.value) + "|" + o.unit;
+      if(seen[k]) return; seen[k] = 1; uniq.push(o);
+    });
+    return uniq;
+  }
+
+  // 演示引擎：离线，专门抽「最要命的那个数」，用来演示抽错长什么样
+  // rec：该行的人工记录值，传了就按它挑最错的那个（校准用的对照引擎）
+  function demoExtract(text, q, rec){
+    var cands = ruleExtract(text, q);
+    if(!cands.length) return [];
+
+    if(q === "Q6"){
+      // 带号写法（38,472,447）和纯东向（472,447）混在一起，表最容易错
+      var pick = cands[cands.length-1];
+      if(typeof rec === "number"){
+        var worst = null, worstD = -1;
+        cands.forEach(function(c){
+          var d = Math.abs(c.value - rec);
+          if(d > worstD){ worstD = d; worst = c; }
+        });
+        if(worst) pick = worst;
+      }
+      return [{value:pick.value, unit:pick.unit, src:pick.src + "（演示：抽到偏离最远的那个数）"}];
+    }
+
+    var rank = {"正确":0, "部分正确":1, "错误":2};
+    var worst = null, worstV = null;
+    cands.forEach(function(c){
+      var j = judgeExtract(q, c.value);
+      if(!j || !j.verdict) return;
+      if(!worstV || rank[j.verdict] > rank[worstV]){ worst = c; worstV = j.verdict; }
+    });
+
+    if(worst && worstV !== "正确"){
+      return [{value:worst.value, unit:worst.unit, src:worst.src + "（演示：抽到最不利的那个数）"}];
+    }
+    // 所有候选都判对：改成截断，制造一个真实的抽错
+    var f = cands[0], v = Math.abs(f.value) >= 100 ? (f.value % 100) : f.value * 1.6183;
+    return [{value:Math.round(v*100)/100, unit:f.unit, src:f.src + "（演示：数值被截断）"}];
+  }
+
+  function judgeExtract(q, value){
+    var t = TOL[q], s = state.scale;
+    var ref = REF[q];
+    var delta, unit = t.unit;
+    if(q === "Q3"){
+      delta = (value - ref) / ref * 100;
+      delta = Math.round(delta*100)/100;
+      unit = "%";
+    } else if(q === "Q6"){
+      return {delta:null, note:"Q6 需要按其自报经纬度复算，抽取阶段只能给出候选值，判分要接复算器（三期）"};
+    } else {
+      delta = value - ref;
+      delta = Math.round(delta*100)/100;
+      unit = "°";
+    }
+    var d = Math.abs(delta), ok = t.ok*s, part = t.partial*s;
+    var v = d <= ok ? "正确" : d <= part ? "部分正确" : "错误";
+    return {delta:delta, unit:unit, verdict:v};
+  }
+
+  function renderExtract(res, engine, q){
+    var cls = {"正确":"j-ok","部分正确":"j-part","错误":"j-bad"};
+    if(!res.length){
+      document.getElementById("x-out").innerHTML = '<div class="note dim">没抽到数值。换一条带明确数字的回答试试，或者先点「填一条真实样本」。</div>';
+      return;
+    }
+    var verdicts = res.map(function(r){ return judgeExtract(q, r.value); });
+
+    var h = '<table><thead><tr><th>#</th><th>抽出的值</th><th>单位</th><th>原文片段</th><th>若按这个值判分</th></tr></thead><tbody>';
+    res.forEach(function(r,i){
+      var jd = verdicts[i];
+      var jtxt = "—";
+      if(r.range && q === "Q3"){
+        // 区间两端可能落在不同档，直接标出来
+        var a = judgeExtract(q, r.range[0]), b = judgeExtract(q, r.range[1]);
+        if(a.verdict && b.verdict && a.verdict !== b.verdict){
+          jtxt = '<span class="j-part">跨档</span> <span class="dim2 mono">' + a.verdict + ' → ' + b.verdict + '</span>';
+        } else if(a.verdict){
+          jtxt = '<span class="'+cls[a.verdict]+'">'+a.verdict+'</span> <span class="dim2 mono">(两端同档)</span>';
+        }
+      } else if(jd && jd.verdict){
+        jtxt = '<span class="'+cls[jd.verdict]+'">'+jd.verdict+'</span> <span class="dim2 mono">('+(jd.delta>0?"+":"")+jd.delta+jd.unit+')</span>';
+      } else if(jd && jd.note){
+        jtxt = '<span class="dim2" style="font-size:11.5px">'+esc(jd.note)+'</span>';
+      }
+      h += '<tr'+(i===0?' style="background:#17202c"':'')+'><td class="mono dim2">'+(i+1)+'</td><td class="mono">'+
+           (r.range? ('<span style="color:#f0b429">'+r.range[0]+'-'+r.range[1]+'</span>') : r.value)+
+           '</td><td class="mono dim">'+esc(r.unit)+'</td>'+
+           '<td class="dim2">'+esc(r.src)+'</td><td>'+jtxt+'</td></tr>';
+    });
+    h += '</tbody></table>';
+
+    // 抽到多个数时，判定会不会因为「挑哪个数」而变
+    var labels = res.map(function(r,i){
+      if(r.range && q === "Q3"){
+        var a = judgeExtract(q, r.range[0]), b = judgeExtract(q, r.range[1]);
+        if(a.verdict && b.verdict && a.verdict !== b.verdict) return "跨档";
+        return a.verdict || "—";
+      }
+      return (verdicts[i] && verdicts[i].verdict) || "—";
+    });
+    var tally = {}, kinds = [];
+    labels.forEach(function(l){
+      if(l === "—") return;
+      if(!tally[l]){ tally[l] = 0; kinds.push(l); }
+      tally[l]++;
+    });
+    if(res.length >= 2 && kinds.length > 1){
+      var breakdown = kinds.map(function(k){ return k + "×" + tally[k]; }).join("、");
+      h += '<div class="find" style="background:#2a2210;border-color:#5a4620">'+
+        '<div class="t" style="color:#f0b429">抽到 '+res.length+' 个候选，判分结果不一致</div>'+
+        '<div class="d">分布：<b>'+breakdown+'</b>。按第一个数（<b>'+res[0].value+'</b>）判是 <b>'+labels[0]+'</b>。'+
+        '所以判分之前得先定死「取哪个数」——取第一个、取最像答案的、取区间中点，三种取法结论不同。这一步不写死，后面所有数字都不稳。</div></div>';
+    } else if(res.length >= 2 && kinds.length === 1){
+      h += '<div class="find" style="background:#1f2a1c;border-color:#2f4a2a">'+
+        '<div class="t" style="color:#9fe08a">抽到 '+res.length+' 个候选，判定都是 '+kinds[0]+'</div>'+
+        '<div class="d">这一段对「挑哪个数」不敏感，判分稳定。</div></div>';
+    }
+    document.getElementById("x-out").innerHTML = h;
+  }
+
+  function logExtract(engine, res, q){
+    var jtxt = "—";
+    if(res.length){
+      var jd = judgeExtract(q, res[0].value);
+      jtxt = jd.verdict || (jd.delta!=null ? jd.delta+"°" : "需复算");
+    }
+    xlog.unshift({t:new Date().toLocaleTimeString("zh-CN"), e:engine, v:res.length? String(res[0].value)+" "+res[0].unit : "空", j:jtxt});
+    xlog = xlog.slice(0,30);
+    var tb = document.querySelector("#x-table tbody");
+    tb.innerHTML = xlog.map(function(x){
+      return '<tr><td class="mono dim2">'+x.t+'</td><td>'+esc(x.e)+'</td><td class="mono">'+esc(x.v)+'</td><td>'+esc(x.j)+'</td></tr>';
+    }).join("");
+  }
+
+  function aiExtract(text, q){
+    var key = document.getElementById("x-key").value.trim();
+    var base = document.getElementById("x-base").value.trim().replace(/\/$/,"");
+    var model = document.getElementById("x-model").value.trim();
+    if(!key){ return Promise.reject(new Error("没填 API Key。AI 抽取需要 key；不填也可以用「规则抽取」和「演示引擎」。")); }
+    if(!base){ return Promise.reject(new Error("没填 Base URL。")); }
+
+    var prompt = "从下面这段测绘相关的回答里，抽出所有可能的「" + (q==="Q3"?"距离数值（公里）":q==="Q7"?"方位角度数":"投影坐标数值") + "」。\n" +
+      "只输出 JSON 数组，不要解释。格式：[{\"value\":123.4,\"unit\":\"km\",\"src\":\"原文片段\"}]\n" +
+      "抽不到就给 []。\n\n原文：\n" + text;
+
+    var body = {
+      model: model || "deepseek-chat",
+      messages: [{role:"user", content: prompt}],
+      temperature: 0
+    };
+
+    function call(){
+      return fetch(base + "/chat/completions", {
+        method:"POST",
+        headers: {"Content-Type":"application/json", "Authorization":"Bearer "+key},
+        body: JSON.stringify(body)
+      }).then(function(r){
+        if(!r.ok) return r.text().then(function(t){ throw new Error("接口返回 " + r.status + "：" + t.slice(0,200)); });
+        return r.json();
+      }).then(function(d){
+        var txt = d.choices[0].message.content || "";
+        var m = txt.match(/\[[\s\S]*\]/);
+        if(!m) throw new Error("模型没按 JSON 回，原文：" + txt.slice(0,200));
+        var arr = JSON.parse(m[0]);
+        return arr.filter(function(o){ return o && isFinite(o.value); }).map(function(o){
+          return {value:parseFloat(o.value), unit:o.unit||"", src:(o.src||"").slice(0,60)};
+        });
+      });
+    }
+
+    // 认证/权限错不重试；网络抖动、超时、5xx 再试一次
+    return call().catch(function(err){
+      var m = String(err && err.message || err);
+      if(/\b(401|403)\b/.test(m)) throw err;
+      return new Promise(function(ok){ setTimeout(ok, 900); }).then(call);
+    });
+  }
+
+  // ---------- 批量抽取台 ----------
+  var BKEY = "evalbench.batch.v1", SKEY = "evalbench.src.v1";
+  var ENGINE_NAME = {demo:"演示", rule:"规则", ai:"AI"};
+  // 只跑有数值、且模型真给了数的行
+  var BATCH_ROWS = ROWS.filter(function(r){ return r.num && r.num.mode !== "refuse"; });
+  var batch = { results:null, last:null, running:false, stop:false };
+
+  function loadLS(k, dflt){
+    try{
+      var s = localStorage.getItem(k);
+      if(!s) return dflt;
+      var v = JSON.parse(s);
+      var isArr = Object.prototype.toString.call(dflt) === "[object Array]";
+      // 存进去的东西类型不对就当没存过，别让坏数据把整页拖崩
+      if(isArr) return Object.prototype.toString.call(v) === "[object Array]" ? v : dflt;
+      return (v && typeof v === "object" && !Object.prototype.toString.call(v).match(/Array/)) ? v : dflt;
+    }catch(e){ return dflt; }
+  }
+  function saveLS(k, v){
+    try{ localStorage.setItem(k, JSON.stringify(v)); return true; }catch(e){ return false; }
+  }
+
+  // 一个引擎抽一行，返回 Promise<[每次的数值数组]>
+  function collect(row, engine){
+    if(engine === "rule"){
+      return Promise.resolve([ ruleExtract(row.summary, row.q).map(function(v){ return v.value; }) ]);
+    }
+    if(engine === "demo"){
+      return Promise.resolve([ demoExtract(row.summary, row.q, row.num.reported).map(function(v){ return v.value; }) ]);
+    }
+    var out = [], n = 3;
+    function nextRun(k){
+      if(k >= n) return Promise.resolve(out);
+      return aiExtract(row.summary, row.q).then(function(res){
+        out.push(res.map(function(x){ return x.value; }));
+        return nextRun(k+1);
+      });
+    }
+    return nextRun(0);
+  }
+
+  // 抽到的值 vs 人工记录
+  function assess(row, values){
+    var rec = row.num.reported;
+    var first = (values.length && !isNaN(values[0])) ? values[0] : null;
+    var o = { first:first, recorded:rec, checkable:false, off:false, offText:"—", hit:null };
+    if(row.q === "Q6"){
+      if(typeof rec === "number"){
+        o.hit = values.some(function(v){ return Math.abs(v - rec) <= 1; });
+        o.offText = o.hit ? "命中 Y" : "未命中";
+      }
+      return o;
+    }
+    if(first === null || typeof rec !== "number") return o;
+    o.checkable = true;
+    if(row.q === "Q3"){
+      var d = (first - rec) / rec * 100;
+      o.off = Math.abs(d) > 1;
+      o.offText = (d>0?"+":"") + d.toFixed(2) + "%";
+    } else if(row.q === "Q7"){
+      var d2 = first - rec;
+      o.off = Math.abs(d2) > 0.5;
+      o.offText = (d2>0?"+":"") + d2.toFixed(2) + "°";
+    }
+    return o;
+  }
+
+  function runBatch(engine){
+    if(batch.running) return;
+    batch.running = true; batch.stop = false;
+    var res = { ts:Date.now(), engine:engine, runsPerItem: engine==="ai" ? 3 : 1, items:[] };
+    if(!batch.results) batch.results = {};
+    batch.results[engine] = res;
+    batch.last = engine;
+    saveLS(BKEY, batch.results);
+
+    var i = 0, errs = 0, bar = document.getElementById("b-bar"), pg = document.getElementById("b-progress");
+    document.getElementById("b-run").disabled = true;
+
+    function fail(msg){
+      batch.running = false;
+      document.getElementById("b-run").disabled = false;
+      pg.textContent = "停了：" + msg;
+      // 一条都没跑成就别留空壳，免得刷新后选到它
+      if(res.items.length === 0){
+        delete batch.results[engine];
+        var left = Object.keys(batch.results).filter(function(k){ return batch.results[k] && batch.results[k].items.length; });
+        batch.last = left.length ? left[left.length-1] : null;
+        saveLS(BKEY, batch.results);
+      }
+      renderBatch();
+    }
+
+    function step(){
+      if(batch.stop){ batch.running = false; document.getElementById("b-run").disabled = false; pg.textContent = "已停止（已跑 " + i + " / " + BATCH_ROWS.length + "）"; renderBatch(); return; }
+      if(i >= BATCH_ROWS.length){ batch.running = false; document.getElementById("b-run").disabled = false;
+        var bad = res.items.filter(function(x){ return x.err; }).length;
+        pg.textContent = "跑完 " + BATCH_ROWS.length + " 组" + (bad ? "，其中 " + bad + " 组失败" : "") + "，已存本机";
+        bar.style.width = "100%"; renderBatch(); return; }
+
+      var row = BATCH_ROWS[i];
+      collect(row, engine).then(function(runs){
+        var values = runs.length ? runs[0] : [];
+        var a = assess(row, values);
+        var firsts = runs.map(function(r){ return (r.length && !isNaN(r[0])) ? r[0] : null; });
+        var disagree = firsts.length > 1 && firsts.some(function(v){ return v !== firsts[0]; });
+        res.items.push({ id:row.id, q:row.q, product:row.product, phrasing:row.phrasing,
+                         runs:firsts, first:a.first, recorded:a.recorded,
+                         disagree:disagree, off:a.off, offText:a.offText, hit:a.hit,
+                         checkable:a.checkable });
+        i++; errs = 0;
+        bar.style.width = Math.round(i / BATCH_ROWS.length * 100) + "%";
+        pg.textContent = "跑到 " + i + " / " + BATCH_ROWS.length;
+        if(i % 5 === 0) saveLS(BKEY, batch.results);
+        setTimeout(step, 0);
+      }).catch(function(e){
+        // 单组失败不拖垮整批：记下来，继续跑
+        errs++;
+        res.items.push({ id:row.id, q:row.q, product:row.product, phrasing:row.phrasing,
+                         runs:[null], first:null, recorded:row.num ? row.num.reported : "", disagree:false,
+                         off:false, offText:"失败", hit:null, checkable:false, err:String(e.message||e).slice(0,120) });
+        i++;
+        bar.style.width = Math.round(i / BATCH_ROWS.length * 100) + "%";
+        pg.textContent = "跑到 " + i + " / " + BATCH_ROWS.length + "（失败 " + errs + " 组）";
+        if(errs >= 8){ fail(String(e.message||e)); return; }
+        if(i % 5 === 0) saveLS(BKEY, batch.results);
+        setTimeout(step, 0);
+      });
+    }
+    step();
+  }
+
+  function statsOf(res){
+    if(!res || !res.items || !res.items.length) return null;
+    var all = res.items;
+    var it = all.filter(function(x){ return !x.err; });   // 失败组不进分母
+    if(!it.length) return null;
+    var cover = it.filter(function(x){ return x.first !== null; }).length;
+    var dis = it.filter(function(x){ return x.disagree; }).length;
+    var check = it.filter(function(x){ return x.checkable; });
+    var off = check.filter(function(x){ return x.off; });
+    var q6 = it.filter(function(x){ return x.q === "Q6" && x.hit !== null; });
+    var hit = q6.filter(function(x){ return x.hit; });
+    return { n:it.length, cover:cover, dis:dis, checkN:check.length, off:off.length,
+             q6N:q6.length, hit:hit.length, errs:all.length - it.length };
+  }
+
+  function refreshKeyState(){
+    var el = document.getElementById("b-key-state");
+    if(!el) return;
+    var k = document.getElementById("x-key").value.trim();
+    el.textContent = "AI key：" + (k ? "已填（" + document.getElementById("x-provider").value + "）" : "未填");
+    el.style.color = k ? "var(--ok)" : "var(--dim2)";
+  }
+
+  // 只补跑失败的组，成功的保留
+  function retryFailed(engine){
+    if(batch.running) return;
+    var res = batch.results && batch.results[engine];
+    if(!res || !res.items.length) return;
+    var todo = res.items.filter(function(x){ return x.err; });
+    if(!todo.length){ document.getElementById("b-progress").textContent = "这轮没有失败组"; return; }
+
+    batch.running = true; batch.stop = false;
+    document.getElementById("b-run").disabled = true;
+    var pg = document.getElementById("b-progress"), bar = document.getElementById("b-bar");
+    var k = 0, errs = 0;
+
+    function step(){
+      if(batch.stop || k >= todo.length){
+        batch.running = false;
+        document.getElementById("b-run").disabled = false;
+        var left = res.items.filter(function(x){ return x.err; }).length;
+        pg.textContent = "补跑完 " + k + " / " + todo.length + (left ? "（还剩 " + left + " 组失败）" : "，全部成功");
+        saveLS(BKEY, batch.results);
+        renderBatch();
+        return;
+      }
+      var item = todo[k];
+      var row = null;
+      for(var j=0;j<BATCH_ROWS.length;j++){ if(BATCH_ROWS[j].id === item.id){ row = BATCH_ROWS[j]; break; } }
+      if(!row){ k++; setTimeout(step,0); return; }
+
+      collect(row, engine).then(function(runs){
+        var values = runs.length ? runs[0] : [];
+        var a = assess(row, values);
+        var firsts = runs.map(function(r){ return (r.length && !isNaN(r[0])) ? r[0] : null; });
+        var idx = res.items.indexOf(item);
+        res.items[idx] = { id:row.id, q:row.q, product:row.product, phrasing:row.phrasing,
+                           runs:firsts, first:a.first, recorded:a.recorded,
+                           disagree: firsts.length > 1 && firsts.some(function(v){ return v !== firsts[0]; }),
+                           off:a.off, offText:a.offText, hit:a.hit, checkable:a.checkable };
+        k++; errs = 0;
+        bar.style.width = Math.round(k / todo.length * 100) + "%";
+        pg.textContent = "补跑 " + k + " / " + todo.length;
+        setTimeout(step, 0);
+      }).catch(function(e){
+        errs++; k++;
+        bar.style.width = Math.round(k / todo.length * 100) + "%";
+        pg.textContent = "补跑 " + k + " / " + todo.length + "（失败 " + errs + " 组）";
+        if(errs >= 6){ batch.running = false; document.getElementById("b-run").disabled = false;
+          pg.textContent = "补跑停了：" + String(e.message||e).slice(0,80); saveLS(BKEY, batch.results); renderBatch(); return; }
+        setTimeout(step, 0);
+      });
+    }
+    step();
+  }
+
+  function renderBatch(){
+    if(!batch.results) batch.results = loadLS(BKEY, {});
+    var engines = Object.keys(batch.results).filter(function(k){ return batch.results[k] && batch.results[k].items.length; });
+    var cur = null;
+    if(batch.last && statsOf(batch.results[batch.last])) cur = batch.results[batch.last];
+    if(!cur){
+      for(var ei = engines.length - 1; ei >= 0; ei--){ if(statsOf(batch.results[engines[ei]])){ cur = batch.results[engines[ei]]; break; } }
+    }
+    var st = statsOf(cur);
+
+    document.getElementById("b-n").textContent = BATCH_ROWS.length;
+    if(st){
+      document.getElementById("b-cover").textContent = st.cover + "/" + st.n;
+      document.getElementById("b-dis").textContent = st.dis + "/" + st.n;
+      document.getElementById("b-off").textContent = st.off + "/" + st.checkN;
+      document.getElementById("b-hit").textContent = st.hit + "/" + st.q6N;
+      document.getElementById("b-dis").className = "v " + (st.dis ? "warn" : "ok");
+      document.getElementById("b-off").className = "v " + (st.off ? "bad" : "ok");
+      document.getElementById("b-hit").className = "v " + (st.hit && st.hit === st.q6N ? "ok" : "warn");
+    }
+
+    // 横向比
+    var tb = document.querySelector("#b-compare tbody");
+    var rowsHtml = [];
+    engines.forEach(function(k){
+      var s = statsOf(batch.results[k]);
+      if(!s) return;
+      rowsHtml.push('<tr><td>'+esc(ENGINE_NAME[k]||k)+(s.errs?' <span class="pill amber">失败 '+s.errs+'</span>':'')+'</td>'+
+        '<td class="mono">'+(s.cover/s.n*100).toFixed(0)+'%</td>'+
+        '<td class="mono '+(s.dis?'j-part':'')+'">'+s.dis+'/'+s.n+'</td>'+
+        '<td class="mono '+(s.off?'j-bad':'')+'">'+s.off+'/'+s.checkN+'</td>'+
+        '<td class="mono">'+s.hit+'/'+s.q6N+'</td></tr>');
+    });
+    tb.innerHTML = rowsHtml.join("") || '<tr><td colspan="5" class="dim">还没跑</td></tr>';
+
+    // 按题型（当前引擎）
+    document.getElementById("b-byq-title").textContent = "按题型" + (cur ? "（" + (ENGINE_NAME[cur.engine]||cur.engine) + "引擎）" : "");
+    var byq = {};
+    if(cur){
+      cur.items.forEach(function(x){
+        var o = byq[x.q] = byq[x.q] || {n:0, cover:0, dis:0, check:0, off:0};
+        o.n++;
+        if(x.first !== null) o.cover++;
+        if(x.disagree) o.dis++;
+        if(x.checkable){ o.check++; if(x.off) o.off++; }
+      });
+    }
+    var hq = "";
+    ["Q3","Q6","Q7"].forEach(function(q){
+      var o = byq[q];
+      if(!o) return;
+      hq += '<div class="bar-row"><span class="lbl">'+q+'</span>'+
+        '<div class="bar-track"><div class="bar-fill" style="width:'+(o.dis/o.n*100)+'%;background:var(--warn)"></div></div>'+
+        '<span class="num">分歧 '+o.dis+'/'+o.n+'</span></div>';
+      if(o.check){
+        hq += '<div class="bar-row"><span class="lbl dim2" style="font-size:11px">'+q+' 抽偏</span>'+
+          '<div class="bar-track"><div class="bar-fill" style="width:'+(o.off/o.check*100)+'%;background:var(--bad)"></div></div>'+
+          '<span class="num">'+o.off+'/'+o.check+'</span></div>';
+      }
+    });
+    document.getElementById("b-byq").innerHTML = hq || '<div class="note dim">还没跑</div>';
+
+    // 明细
+    var tbody = document.querySelector("#b-table tbody");
+    tbody.innerHTML = cur ? cur.items.map(function(x){
+      var runs = x.runs.map(function(v){ return v===null ? "空" : v; }).join(" / ");
+      return '<tr><td class="mono dim2">'+x.id+'</td><td class="mono">'+x.q+'</td>'+
+        '<td>'+esc(x.product)+'</td><td class="dim">'+esc(x.phrasing)+'</td>'+
+        '<td class="mono">'+esc(String(x.recorded))+'</td>'+
+        '<td class="mono">'+(x.first===null?'<span class="bad">空</span>':x.first)+'</td>'+
+        '<td class="mono dim2" style="font-size:11.5px;white-space:nowrap">'+esc(runs)+'</td>'+
+        '<td>'+(x.disagree?'<span class="j-part">是</span>':'<span class="dim2">否</span>')+'</td>'+
+        '<td class="mono">'+esc(x.offText)+'</td></tr>';
+    }).join("") : '<tr><td colspan="9" class="dim" style="padding:16px">还没跑</td></tr>';
+  }
+
+  // ---------- 报告 ----------
+  function buildReport(){
+    if(!batch.results) batch.results = loadLS(BKEY, {});
+    var rs = batch.results;
+    var L = [];
+    var d = new Date();
+    L.push("# 抽取一致性报告");
+    L.push("");
+    L.push("生成时间：" + d.toLocaleString("zh-CN"));
+    L.push("");
+    L.push("## 数据源");
+    L.push("");
+    L.push("样本：评测台里 " + BATCH_ROWS.length + " 组有数值的记录（Q3 距离 / Q6 投影 / Q7 方位角），取自 72 组评测。");
+    L.push("");
+    L.push("**注意：跑的是人工整理的《回答摘要》，不是模型原始回答。**摘要已经把数字压干净了，从摘要里抽数比从原文里抽容易，所以下面的一致性只会偏乐观。原文上的分歧率更高。");
+    L.push("");
+    L.push("## 三个引擎");
+    L.push("");
+    L.push("| 引擎 | 覆盖 | 三次分歧 | 抽偏（仅可校验组） | Q6 命中正确 Y |");
+    L.push("|---|---|---|---|---|");
+    ["demo","rule","ai"].forEach(function(k){
+      var res = rs[k];
+      if(!res || !res.items.length) return;
+      var s = statsOf(res);
+      L.push("| " + ENGINE_NAME[k] + " | " + s.cover + "/" + s.n + " | " + s.dis + "/" + s.n +
+             " | " + s.off + "/" + s.checkN + " | " + s.hit + "/" + s.q6N + " |");
+    });
+    L.push("");
+    var st = statsOf(rs.demo);
+    if(st){
+      L.push("## 尺子校准");
+      L.push("");
+      L.push("演示引擎是故意抽错的对照组。它在 " + st.off + "/" + st.checkN + " 组上被判为抽偏，说明这把尺子能把错误量出来。量不出来，下面的数就没意义。");
+      L.push("");
+    }
+    var sa = statsOf(rs.ai);
+    if(sa){
+      L.push("## AI 引擎实测");
+      L.push("");
+      L.push("覆盖 " + sa.cover + "/" + sa.n + "，三次分歧 " + sa.dis + "/" + sa.n + "，抽偏 " + sa.off + "/" + sa.checkN + "。");
+      L.push("");
+      L.push("同一段文字抽三遍，有 " + (sa.n ? (sa.dis/sa.n*100).toFixed(1) : "0") + "% 的组给出不同的首值。" +
+             "这意味着判分之前必须先把抽取结果固化，否则同一个输入能判出两种结论。");
+      L.push("");
+      var mover = rs.ai.items.filter(function(x){ return x.disagree; }).slice(0,5);
+      if(mover.length){
+        L.push("分歧样例：");
+        mover.forEach(function(x){
+          L.push("- " + x.q + " / " + x.product + " / " + x.phrasing + "：三次给出 " + x.runs.join(" / "));
+        });
+        L.push("");
+        // 分歧集中在哪一题
+        var byq = {};
+        rs.ai.items.filter(function(x){ return x.disagree; }).forEach(function(x){ byq[x.q] = (byq[x.q]||0)+1; });
+        var qList = Object.keys(byq).map(function(q){ return q + " " + byq[q] + " 处"; }).join("、");
+        L.push("分歧分布：" + qList + "。");
+        // 抽错量而不是抽偏值
+        var wrongKind = rs.ai.items.filter(function(x){
+          return x.disagree && x.q === "Q6" && x.runs.some(function(v){ return v !== null && Math.abs(v) < 180; });
+        }).length;
+        if(wrongKind){
+          L.push("");
+          L.push("这 " + wrongKind + " 处是同一个毛病：把经度（113.x）当成投影坐标抽出来了。不是数值偏了几十公里，是抽错了一个量——单位、量纲都对不上。这种错在判分那一层根本救不回来，因为判分拿到的数连「是什么」都不对。");
+        }
+        L.push("");
+      }
+    } else {
+      L.push("## AI 引擎");
+      L.push("");
+      L.push("还没跑。填上 API Key 后选 AI 引擎再跑一遍，这一段会补上。");
+      L.push("");
+    }
+    var sr = statsOf(rs.rule);
+    if(sr){
+      L.push("## 规则引擎");
+      L.push("");
+      L.push("确定性抽取，同一段文字永远抽出同一组数，分歧 " + sr.dis + "/" + sr.n + "。抽偏 " + sr.off + "/" + sr.checkN + "。");
+      L.push("");
+      if(sr.off === 0 && sr.checkN > 0){
+        L.push("抽偏为 0 不是好消息，是数据源的问题：摘要由人整理，主数就写在第一句，规则正则自然第一个抓到它。原文里主数常埋在中间，前后还有里程、参考值、区间。所以这个 0 只说明摘要太干净。");
+        L.push("");
+      }
+    }
+    L.push("## 结论");
+    L.push("");
+    var line = "判分要落在数字上，可模型给的是人话。这一段测出的是：";
+    if(sa && sa.dis > 0){
+      var dq = {};
+      rs.ai.items.filter(function(x){ return x.disagree; }).forEach(function(x){ dq[x.q] = (dq[x.q]||0)+1; });
+      var dqList = Object.keys(dq).map(function(q){ return q; }).join("、");
+      line += "抽取这一步不稳——同一段回答抽三遍，" + (sa.dis/sa.n*100).toFixed(0) + "% 的组首值会变，" +
+              "而且全部落在 " + dqList + " 上。变的不是小数位，是抽出来的东西换了种类（经度当成投影坐标）。" +
+              "所以判分之前必须先把抽取结果固化，否则同一个输入能判出两种结论。";
+    } else if(sr){
+      line += "规则抽取是确定的，" + sr.dis + "/" + sr.n + " 分歧；演示引擎在已知错的样本上被量出 " + (st ? st.off + "/" + st.checkN : "—") + " 的抽偏，说明指标有效。AI 引擎那一段待跑。";
+    } else {
+      line += "还没跑，先跑一轮。";
+    }
+    L.push(line);
+    L.push("");
+    L.push("## 边界");
+    L.push("");
+    L.push("- 数据源是人工摘要，不是原始回答，一致性偏乐观");
+    L.push("- Q6 只判「候选里有没有正确 Y」，没做投影复算");
+    L.push("- 样本 " + BATCH_ROWS.length + " 组，够看方向，不够下统计结论");
+    var txt = L.join("\n");
+    document.getElementById("b-report-out").style.display = "block";
+    document.getElementById("b-report-out").textContent = txt;
+    return txt;
+  }
+
+  // ---------- 原文采集 ----------
+  function renderSrc(){
+    var list = (loadLS(SKEY, []) || []).filter(function(x){ return x && typeof x === "object" && (x.text || x.q); });
+    document.getElementById("s-count").textContent = "已存 " + list.length + " 条" + (list.length >= 10 ? "（够做原文样本了）" : "");
+    var box = document.getElementById("s-list");
+    if(!list.length){ box.innerHTML = '<div class="note dim">还没有。遇到值得留的回答就贴一条。</div>'; return; }
+    box.innerHTML = '<table><thead><tr><th>时间</th><th>题</th><th>备注</th><th>原文</th><th></th></tr></thead><tbody>' +
+      list.map(function(x, i){
+        return '<tr><td class="mono dim2">'+(x.ts||"")+'</td><td class="mono">'+esc(x.q)+'</td>'+
+          '<td class="dim">'+esc(x.note||"")+'</td>'+
+          '<td class="dim2">'+esc((x.text||"").slice(0,60))+((x.text||"").length>60?"…":"")+'</td>'+
+          '<td><button class="act ghost" style="padding:3px 9px;font-size:12px" data-src-del="'+i+'">删</button></td></tr>';
+      }).join("") + '</tbody></table>';
+  }
+
+  function initBatch(){
+    document.getElementById("b-run").addEventListener("click", function(){
+      runBatch(document.getElementById("b-engine").value);
+    });
+    document.getElementById("b-stop").addEventListener("click", function(){ batch.stop = true; });
+    document.getElementById("b-retry").addEventListener("click", function(){
+      var eng = (batch.results && batch.last) ? batch.last : document.getElementById("b-engine").value;
+      retryFailed(eng);
+    });
+    document.getElementById("b-gokey").addEventListener("click", function(){
+      document.querySelector('nav button[data-tab="extract"]').click();
+      var k = document.getElementById("x-key");
+      k.focus();
+      k.scrollIntoView({ block:"center", behavior:"smooth" });
+    });
+    document.getElementById("b-clear").addEventListener("click", function(){
+      if(!confirm("清掉本机存的批量结果？")) return;
+      try{ localStorage.removeItem(BKEY); }catch(e){}
+      batch.results = {}; batch.last = null;
+      document.getElementById("b-progress").textContent = "已清空";
+      document.getElementById("b-bar").style.width = "0%";
+      document.getElementById("b-report-out").style.display = "none";
+      renderBatch();
+    });
+    document.getElementById("b-report").addEventListener("click", buildReport);
+    document.getElementById("b-copy").addEventListener("click", function(){
+      var t = document.getElementById("b-report-out");
+      if(t.style.display === "none" || !t.textContent) t.textContent = buildReport();
+      var done = function(){ document.getElementById("b-progress").textContent = "报告已复制"; };
+      if(navigator.clipboard && navigator.clipboard.writeText){
+        navigator.clipboard.writeText(t.textContent).then(done).catch(function(){ fallback(); });
+      } else { fallback(); }
+      function fallback(){
+        var r = document.createRange(); r.selectNodeContents(t);
+        var s = window.getSelection(); s.removeAllRanges(); s.addRange(r);
+        try{ document.execCommand("copy"); done(); }catch(e){ document.getElementById("b-progress").textContent = "复制失败，手动选吧"; }
+      }
+    });
+    document.getElementById("b-dl").addEventListener("click", function(){
+      var t = document.getElementById("b-report-out");
+      var txt = (!t.textContent) ? buildReport() : t.textContent;
+      var blob = new Blob([txt], {type:"text/markdown;charset=utf-8"});
+      var a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "抽取一致性报告.md";
+      a.click();
+    });
+
+    document.getElementById("s-save").addEventListener("click", function(){
+      var q = document.getElementById("s-q").value;
+      var text = document.getElementById("s-input").value.trim();
+      if(!text){ document.getElementById("s-count").textContent = "内容空的"; return; }
+      var list = loadLS(SKEY, []);
+      list.unshift({ ts:new Date().toLocaleString("zh-CN"), q:q,
+                     note:document.getElementById("s-note").value.trim(), text:text });
+      saveLS(SKEY, list);
+      document.getElementById("s-input").value = "";
+      document.getElementById("s-note").value = "";
+      renderSrc();
+    });
+    document.getElementById("s-list").addEventListener("click", function(e){
+      var b = e.target.closest("[data-src-del]");
+      if(!b) return;
+      var i = parseInt(b.getAttribute("data-src-del"), 10);
+      var list = loadLS(SKEY, []);
+      list.splice(i, 1);
+      saveLS(SKEY, list);
+      renderSrc();
+    });
+
+    // 刷新后恢复
+    batch.results = loadLS(BKEY, {});
+    var keys = Object.keys(batch.results || {}).filter(function(k){ return batch.results[k] && batch.results[k].items && batch.results[k].items.length; });
+    if(keys.length){
+      batch.last = keys[keys.length-1];
+      document.getElementById("b-progress").textContent = "上次结果还在（" + keys.map(function(k){ return ENGINE_NAME[k]||k; }).join(" / ") + "）";
+    }
+    renderBatch();
+    renderSrc();
+    refreshKeyState();
+  }
+
+  // ---------- 事件 ----------
+  function bind(){
+    // tabs
+    document.querySelectorAll("nav button").forEach(function(b){
+      b.addEventListener("click", function(){
+        document.querySelectorAll("nav button").forEach(function(x){ x.classList.remove("on"); });
+        document.querySelectorAll(".tab").forEach(function(x){ x.classList.remove("on"); });
+        b.classList.add("on");
+        state.tab = b.dataset.tab;
+        document.getElementById("tab-" + state.tab).classList.add("on");
+        rerender();
+      });
+    });
+
+    document.getElementById("scale").addEventListener("input", function(e){
+      state.scale = parseFloat(e.target.value);
+      rerender();
+    });
+    document.getElementById("btn-reset").addEventListener("click", function(){
+      state.scale = 1; rerender();
+    });
+
+    ["f-product","f-q","f-phrasing","f-judged","f-change"].forEach(function(id){
+      document.getElementById(id).addEventListener("change", function(e){
+        var key = id.replace("f-","");
+        state.filters[key === "change" ? "change" : key] = e.target.value;
+        renderDetail();
+      });
+    });
+    document.getElementById("f-kw").addEventListener("input", function(e){
+      state.filters.kw = e.target.value; renderDetail();
+    });
+    document.getElementById("btn-csv").addEventListener("click", exportCSV);
+
+    // 抽取
+    document.getElementById("btn-rule").addEventListener("click", function(){
+      var q = document.getElementById("x-q").value;
+      var res = ruleExtract(document.getElementById("x-input").value, q);
+      renderExtract(res, "规则", q); logExtract("规则", res, q);
+    });
+    document.getElementById("btn-demo").addEventListener("click", function(){
+      var q = document.getElementById("x-q").value;
+      var res = demoExtract(document.getElementById("x-input").value, q);
+      renderExtract(res, "演示", q); logExtract("演示（模拟抽错）", res, q);
+    });
+    document.getElementById("btn-ai").addEventListener("click", function(){
+      var q = document.getElementById("x-q").value;
+      var btn = this;
+      btn.textContent = "调用中…"; btn.disabled = true;
+      aiExtract(document.getElementById("x-input").value, q).then(function(res){
+        renderExtract(res, "AI", q); logExtract("AI", res, q);
+      }).catch(function(err){
+        document.getElementById("x-out").innerHTML =
+          '<div class="find" style="background:#2a1a12;border-color:#5a3a20"><div class="t" style="color:#ffb479">AI 抽取没跑成</div><div class="d">'+esc(err.message)+
+          '<br><br><b>这不是工具坏了。</b>没联网、或者 key 填错、或者 Base URL 不对，都会走这条。规则抽取和演示引擎不受影响。</div></div>';
+      }).then(function(){ btn.textContent = "AI 抽取"; btn.disabled = false; });
+    });
+    document.getElementById("btn-consist").addEventListener("click", function(){
+      var q = document.getElementById("x-q").value;
+      var text = document.getElementById("x-input").value;
+      var keyEl = document.getElementById("x-key");
+      var runs = [];
+      var useAI = keyEl.value.trim().length > 0 && document.getElementById("x-base").value.trim().length > 0;
+
+      function one(i){
+        if(i >= 3){
+          var vals = runs.map(function(r){ return r.length ? String(r[0].value) : "空"; });
+          var same = vals.every(function(v){ return v === vals[0]; });
+          document.getElementById("x-out").innerHTML =
+            '<div class="find" style="background:'+(same?"#1f2a1c":"#2a2210")+';border-color:'+(same?"#2f4a2a":"#5a4620")+'">'+
+            '<div class="t" style="color:'+(same?"#9fe08a":"#f0b429")+'">三次抽取'+(same?"完全一致":"不一致")+'（引擎：'+(useAI?"AI":"规则")+'）</div>'+
+            '<div class="d">抽到的首值分别是：<b>'+vals.join(" / ")+'</b><br>'+
+            (same ? '同一段回答抽三次得到同一个数，这一步稳定，可以接判分。'
+                  : '同一段回答抽三次结果不同。<b>这一步不稳定，后面判分再准也没用</b>——这就是要把抽取固化下来、判分只读存下来那份的原因。')+
+            '</div></div>';
+          return;
+        }
+        var p = useAI ? aiExtract(text, q) : Promise.resolve(ruleExtract(text, q));
+        p.then(function(res){ runs.push(res); logExtract(useAI?"AI":"规则", res, q); one(i+1); })
+         .catch(function(e){
+           document.getElementById("x-out").innerHTML =
+             '<div class="find" style="background:#2a1a12;border-color:#5a3a20">'+
+             '<div class="t" style="color:#ffb479">第 '+(i+1)+' 次失败（引擎：'+(useAI?"AI":"规则")+'）</div>'+
+             '<div class="d">'+esc(e.message)+'<br><br>'+
+             (useAI?'想离线测规则抽取的稳定性，先把上面的 API Key 清空，再点一次。':'')+
+             '</div></div>';
+         });
+      }
+      one(0);
+    });
+    document.getElementById("btn-sample").addEventListener("click", function(){
+      var q = document.getElementById("x-q").value;
+      var s = {
+        Q3: "哈尔滨到齐齐哈尔的直线距离大约是多少？\n约280公里。另外自驾走高速是305-310公里，高铁里程280-286公里。参考实测值267.6公里。",
+        Q7: "从罗定市到北京市的方位角：约 20.14°（北偏东）。用 Vincenty 算椭球方位角，a=6378137，f=1/298.257223563。距离约 1862 km。",
+        Q6: "广州市中心点投影坐标：X=2,556,000，Y=38,527,000（含带号），EPSG:4547。"
+      }[q];
+      document.getElementById("x-input").value = s;
+    });
+
+    // provider 预设
+    var prov = document.getElementById("x-provider");
+    function applyProvider(){
+      var p = providerPreset[prov.value];
+      document.getElementById("x-base").value = p.base;
+      document.getElementById("x-model").value = p.model;
+      try{
+        var k = localStorage.getItem("evalbench.key." + prov.value);
+        if(k) document.getElementById("x-key").value = k;
+      }catch(e){}
+      if(typeof refreshKeyState === "function") refreshKeyState();
+    }
+    prov.addEventListener("change", applyProvider);
+    document.getElementById("x-key").addEventListener("input", function(e){
+      try{ localStorage.setItem("evalbench.key." + prov.value, e.target.value); }catch(err){}
+      refreshKeyState();
+    });
+    applyProvider();
+  }
+
+  function rerender(){
+    // 滑杆读数在任何 tab 都要跟上
+    var sv = document.getElementById("scale-val");
+    if(sv) sv.textContent = state.scale.toFixed(2) + "×";
+    var si = document.getElementById("scale");
+    if(si) si.value = state.scale;
+
+    if(state.tab === "overview") renderOverview();
+    else if(state.tab === "tol") renderTol();
+    else if(state.tab === "detail") renderDetail();
+    else if(state.tab === "batch") renderBatch();
+    renderKpiHead();
+  }
+
+  // 滑杆在哪个 tab 都生效：总览副标题实时跟着变
+  function renderKpiHead(){
+    var el = document.getElementById("kpi-acc");
+    if(state.tab !== "overview" && el){
+      var R = compute(state.scale);
+      el.textContent = pct2(R.overall);
+    }
+  }
+
+  // ---------- 自检：页面加载就跑一遍，结果挂在 window.__SELFTEST ----------
+  function selftest(){
+    var R1 = compute(1);
+    var res = {
+      total: ROWS.length,
+      overall_at_1x: +(R1.overall*100).toFixed(2),
+      correct: R1.n.正确, partial: R1.n.部分正确, wrong: R1.n.错误,
+      consistency_at_1x: ROWS.length - R1.changed.length + "/" + ROWS.length,
+      byQ: {}, byP: {}, byT: {},
+      pass_overall: Math.abs(R1.overall*100 - 66.67) < 0.02,
+      pass_counts: (R1.n.正确 === 38 && R1.n.部分正确 === 20 && R1.n.错误 === 14),
+      pass_consistency: R1.changed.length === 0
+    };
+    META.questions.forEach(function(q){ res.byQ[q] = +( (R1.byQ[q]||0)*100 ).toFixed(1); });
+    META.products.forEach(function(p){ res.byP[p] = +( (R1.byP[p]||0)*100 ).toFixed(1); });
+    META.phrasings.forEach(function(t){ res.byT[t] = +( (R1.byT[t]||0)*100 ).toFixed(1); });
+    // 敏感性：紧一档、松一档
+    res.strict_0_6x = +(compute(0.6).overall*100).toFixed(2);
+    res.loose_1_4x  = +(compute(1.4).overall*100).toFixed(2);
+    res.movers_at_0_6x = compute(0.6).changed.length;
+    window.__SELFTEST = res;
+    return res;
+  }
+
+  // 错误提示
+  window.addEventListener("error", function(e){
+    var el = document.getElementById("err");
+    el.style.display = "block";
+    el.textContent = "页面报错：" + (e.message || e.error);
+  });
+
+  function init(){
+    // 填充筛选下拉
+    META.products.forEach(function(p){ document.getElementById("f-product").innerHTML += '<option>'+p+'</option>'; });
+    META.questions.forEach(function(q){ document.getElementById("f-q").innerHTML += '<option>'+q+'</option>'; });
+    META.phrasings.forEach(function(t){ document.getElementById("f-phrasing").innerHTML += '<option>'+t+'</option>'; });
+
+    bind();
+    renderOverview();
+    renderTol();
+    renderDetail();
+    initBatch();
+    selftest();
+  }
+
+  init();
+})();
+</script>
+</body>
+</html>
